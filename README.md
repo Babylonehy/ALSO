@@ -89,11 +89,21 @@ uv sync --extra api --extra test --extra paper
 
 ### 2. Install Sotopia data
 
+Run the installer from the repository root and select **Sotopia-π Dataset** when prompted to load published data.
+
 ```bash
 uv run sotopia install
 ```
 
-This initializes the Sotopia runtime data needed by the experiment runner. The full paper runs also require access to model APIs and, when using database-backed evaluation, the Sotopia/Redis setup expected by the base Sotopia package.
+For an existing Redis Stack installation, [download the public Sotopia-π snapshot (`dump.rdb`)](https://huggingface.co/datasets/cmu-lti/sotopia-pi/resolve/main/dump.rdb) and follow the [Sotopia-π Redis setup guide](https://github.com/sotopia-lab/sotopia-pi/tree/main/data_generate#setting-up-redis-database) to load it into your own Redis instance. Set `REDIS_OM_URL` to that instance if it uses a different address or requires authentication.
+
+The Hard and All split IDs come from [Sotopia's `env_ids.txt`](https://github.com/sotopia-lab/sotopia-rl/blob/main/data/env_ids.txt). Save this file at `data/env_ids.txt` in the ALSO repository root.
+
+```bash
+mkdir -p data
+curl -fL https://raw.githubusercontent.com/sotopia-lab/sotopia-rl/main/data/env_ids.txt \
+  -o data/env_ids.txt
+```
 
 ### 3. Create your local `.env`
 
@@ -133,20 +143,24 @@ If the container exists but is stopped, restart it:
 docker start redis-stack
 ```
 
-If the container does not exist yet, run a non-interactive Sotopia install with Docker and published data:
+For a new local Docker setup, you can select the public snapshot directly:
 
 ```bash
 uv run sotopia install \
   --use-docker \
   --load-database \
-  --redis-data-path "$(pwd)" \
-  --overwrite-existing-data
+  --load-sotopia-pi-data \
+  --redis-data-path "$(pwd)"
 ```
 
 Then verify that Sotopia can query the loaded data:
 
 ```bash
 uv run python - <<'PY'
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from sotopia.database import AgentProfile, EnvironmentProfile
 from sotopia.database.env_agent_combo_storage import EnvAgentComboStorage
 
@@ -170,7 +184,7 @@ unset ALL_PROXY all_proxy
 
 ### 5. Optional: install tmuxinator
 
-Paper-scale configs are written as tmuxinator files.
+The repository includes tmuxinator launchers for several experiment variants. The Table 2 rerun commands use the Python runner directly.
 
 ```bash
 sudo apt install tmuxinator
@@ -230,26 +244,14 @@ uv run python scripts/generate_strategy_cache.py \
   --skip-existing
 ```
 
-### 2. Run ALSO
+### 2. Rerun the Table 2 Sotopia-Hard experiments
 
-From the repository root:
+The [Sotopia-Hard rerun guide](experiments/also/README.md#table-2-on-sotopia-hard) gives direct commands for **ALSO** and **Vanilla** with DeepSeek-V3.2 dialogue agents and GPT-4o final evaluation. It documents the released surrogate settings, how `--eta 10` relates to the appendix, and how the runner finds the scenario–character pairs.
 
-```bash
-tmuxinator start \
-  -p experiments/also/conf/main_experiments/adversarial_v3_hard.yml \
-  project_root=$(pwd) \
-  batch=40 \
-  eta=0.5
-```
-
-The main config launches P1-only, P2-only, and bilateral optimization panes for the hard split.
-
-### 3. Run baselines
+### 3. Run other baselines
 
 | Method | Config |
 | --- | --- |
-| Original / no optimization | `experiments/also/conf/main_experiments/baseline_v3.yml` |
-| ALSO / adversarial bandit | `experiments/also/conf/main_experiments/adversarial_v3_hard.yml` |
 | OPRO | `experiments/also/conf/main_experiments/opro_v3.yml` |
 | EvoPrompt | `experiments/also/conf/main_experiments/evoprompt_v3.yml` |
 | PromptBreeder | `experiments/also/conf/main_experiments/promptbreeder_v3.yml` |
@@ -264,34 +266,9 @@ tmuxinator start \
   batch=40
 ```
 
-### 4. Smaller direct run
+### 4. Run a smaller Hard subset
 
-For a smaller command-line run without tmuxinator:
-
-```bash
-cd experiments/also
-
-uv run python run_bandit_simulation_context.py \
-  --selection-mode strategy \
-  --strategy-version v3 \
-  --context-embedding \
-  --embedding-model qwen/qwen3-embedding-8b \
-  --context-embedding-dim 4096 \
-  --batch \
-  --subset hard_small \
-  --batch-size 14 \
-  --no-mask-unselected-scores \
-  --model openrouter/deepseek/deepseek-v3.2 \
-  --reward-eval-model openrouter/deepseek/deepseek-v3.2 \
-  --bandit-type adversarial \
-  --optimize both \
-  --eta 10 \
-  --depth 2 \
-  --max-turns 20 \
-  --push-to-db \
-  --strategy-cache-dir cache/strategy_embeddings_v3_slim \
-  --tag-prefix reproduction
-```
+To run one stored character pairing per Hard scenario, change `--subset hard` to `--subset hard_small` in the [direct ALSO command](experiments/also/README.md#table-2-on-sotopia-hard) and use a separate `--tag`. See [Quick Start](#quick-start) for a one-episode smoke test.
 
 ## Evaluation
 
@@ -306,9 +283,11 @@ Evaluate one run:
 
 ```bash
 uv run python evaluate_by_tag.py \
-  --tag reproduction_bandit_adversarial_both_hard_small \
+  --tag table2_also_hard \
   --eval-set hard
 ```
+
+See [Interpreting the Hard uncertainty values](experiments/also/README.md#interpreting-the-hard-uncertainty-values) before using the Hard summary's SE column.
 
 Compare multiple runs and export tables:
 
