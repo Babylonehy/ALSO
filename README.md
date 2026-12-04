@@ -13,8 +13,8 @@ Xiang Li<sup>1</sup>, Liping Yi<sup>1</sup>, Mingze Kong<sup>2</sup>, Ming Zhang
 <img src="docs/static/images/framework.png" alt="ALSO framework overview" width="900">
 
 [[Project Page](https://babylonehy.github.io/ALSO/)]
-[[Paper](https://babylonehy.github.io/ALSO/static/pdfs/ALSO_paper.pdf)]
-[[arXiv](https://arxiv.org/)]
+[[Paper](https://arxiv.org/pdf/2605.15768)]
+[[arXiv](https://arxiv.org/abs/2605.15768)]
 [[Code](https://github.com/Babylonehy/ALSO)]
 
 </div>
