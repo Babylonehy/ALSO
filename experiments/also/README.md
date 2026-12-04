@@ -2,7 +2,7 @@
 
 This directory contains the cleaned experiment code for ALSO: Adversarial Online Strategy Optimization for Social Agents. It keeps the main paper reproduction path: runner, bandit/env/evaluator code, strategy definitions, main tmuxinator configs, cache generation, evaluation, and focused tests.
 
-Generated runs, caches, embeddings, figures, spreadsheets, rebuttal-only analysis, and one-off maintenance scripts are intentionally not kept here. Historical data was backed up externally before this cleanup.
+Generated runs, caches, embeddings, figures, spreadsheets, rebuttal-only analysis, and one-off maintenance scripts were excluded from the public artifact. Historical data was backed up externally before this cleanup.
 
 ## Layout
 
@@ -30,8 +30,9 @@ Install from the repository root:
 
 ```bash
 uv sync --extra api --extra test --extra paper
-uv run sotopia install
 ```
+
+Follow the [Sotopia data setup](../../README.md#2-install-sotopia-data) to load the public Redis snapshot and save Sotopia's `env_ids.txt` at `data/env_ids.txt`. Use the same loaded Redis snapshot for all methods in a comparison.
 
 Configure model provider credentials in `.env` or your shell:
 
@@ -86,67 +87,44 @@ uv run python run_bandit_simulation_context.py \
 
 The command creates `outputs/smoke_test.json`. If `--push-to-db` is added, completed episodes can also be evaluated with `evaluate_by_tag.py`.
 
-## Main Experiments
+## Table 2 on Sotopia-Hard
 
-Paper-scale strategy experiments use the V3 strategy space, hard subset, 20-turn episodes, and batch execution. The primary configs are:
+The [paper's experimental setting](https://arxiv.org/html/2605.15768v2#S5.SS1) uses DeepSeek-V3.2 for both dialogue agents and GPT-4o for final evaluation. In the public runner, `--optimize none` runs Vanilla without strategy injections or a turn-level LLM reward evaluator. `--optimize both` runs ALSO with separate optimizers for the two agents and DeepSeek-V3.2 providing turn-level rewards.
 
-| Method | Config |
-| --- | --- |
-| Baseline | `conf/main_experiments/baseline_v3.yml` |
-| ALSO / adversarial bandit | `conf/main_experiments/adversarial_v3_hard.yml` |
-| OPRO | `conf/main_experiments/opro_v3.yml` |
-| EvoPrompt | `conf/main_experiments/evoprompt_v3.yml` |
-| PromptBreeder | `conf/main_experiments/promptbreeder_v3.yml` |
-| Neural UCB | `conf/main_experiments/neural_ucb_no_ctx_v3.yml` |
+Appendix C.5 reports `eta=10` and a width-512 GELU MLP with pre-layer normalization. The released runner uses two width-100 GELU hidden layers at `--depth 2`, with a scalar reward output and layer normalization disabled. The [Qwen Hard tmuxinator example](conf/main_experiments/adversarial_v3_hard.yml) defaults to `eta=0.5`. The commands below use the released surrogate and the appendix's `eta=10` for ALSO. The original `run_config.json` and episode logs would be needed to confirm the exact Table 2 run settings and completed episode counts. [Appendix C.5](https://arxiv.org/pdf/2605.15768#page=18) · [Runner configuration](run_bandit_simulation_context.py#L1068-L1154) · [Surrogate defaults](core/bandits/base_bandit.py#L24-L37)
 
-Precompute strategy embeddings before full runs:
+Use Bash or Zsh and run from the repository root after [setting up the Sotopia data](../../README.md#2-install-sotopia-data) and configuring `OPENROUTER_API_KEY`.
 
 ```bash
 cd experiments/also
 
-uv run python scripts/generate_strategy_cache.py \
-  --subset hard \
-  --strategy-version v3 \
-  --cache-dir cache/strategy_embeddings_v3_slim \
-  --skip-existing
-```
+common=(
+  --batch --subset hard --batch-size 40 --max-turns 20
+  --selection-mode strategy --strategy-version v3
+  --model openrouter/deepseek/deepseek-v3.2
+  --env-model openrouter/openai/gpt-4o
+  --bandit-type adversarial --push-to-db
+)
 
-Run a main config:
+# Vanilla
+uv run python run_bandit_simulation_context.py "${common[@]}" \
+  --optimize none --tag table2_vanilla_hard
 
-```bash
-tmuxinator start \
-  -p experiments/also/conf/main_experiments/adversarial_v3_hard.yml \
-  project_root=$(pwd) \
-  batch=40 \
-  eta=0.5
-```
-
-Smaller paper-aligned direct run:
-
-```bash
-cd experiments/also
-
-uv run python run_bandit_simulation_context.py \
-  --selection-mode strategy \
-  --strategy-version v3 \
-  --context-embedding \
-  --embedding-model qwen/qwen3-embedding-8b \
-  --context-embedding-dim 4096 \
-  --batch \
-  --subset hard_small \
-  --batch-size 14 \
-  --no-mask-unselected-scores \
-  --model openrouter/deepseek/deepseek-v3.2 \
+# ALSO
+uv run python run_bandit_simulation_context.py "${common[@]}" \
+  --optimize both --eta 10 --depth 2 --no-mask-unselected-scores \
   --reward-eval-model openrouter/deepseek/deepseek-v3.2 \
-  --bandit-type adversarial \
-  --optimize both \
-  --eta 10 \
-  --depth 2 \
-  --max-turns 20 \
-  --push-to-db \
+  --context-embedding --embedding-model qwen/qwen3-embedding-8b \
+  --context-embedding-dim 4096 \
   --strategy-cache-dir cache/strategy_embeddings_v3_slim \
-  --tag-prefix reproduction
+  --tag table2_also_hard
 ```
+
+Use fresh tags when repeating a run so evaluation selects the intended episode logs. To precompute strategy embeddings before a full ALSO run, follow [the cache setup](../../README.md#1-precompute-strategy-embeddings). For other baselines and launcher variants, see the [tmuxinator configs](conf/main_experiments/README.md).
+
+### Scenario and character pairings
+
+`--subset hard` loads the 14 Sotopia-Hard scenario IDs and uses every matching `EnvAgentComboStorage` record in Redis. Each record supplies the ordered pair of character IDs. Five stored pairings per scenario give 70 scheduled episodes per method. The actual number of scored episodes depends on the loaded snapshot and successful evaluations. `--batch-size 40` controls concurrency. `--subset hard_small` selects only the first stored pairing per scenario, sorted by pairing ID. [Original Sotopia benchmark](https://arxiv.org/abs/2310.11667) · [Pairing loader](run_bandit_simulation_context.py#L1397-L1446)
 
 ## Evaluation
 
@@ -161,20 +139,25 @@ Evaluate one run:
 
 ```bash
 uv run python evaluate_by_tag.py \
-  --tag reproduction_bandit_adversarial_both_hard_small \
+  --tag table2_also_hard \
   --eval-set hard
 ```
 
-Compare multiple runs:
+Compare the two Hard runs:
 
 ```bash
 uv run python evaluate_by_tag.py \
-  --tags tag_a tag_b tag_c \
+  --tags table2_also_hard table2_vanilla_hard \
+  --eval-set hard \
   --output results/comparison.csv \
   --output-xlsx results/comparison.xlsx \
   --export-csv results/tables \
   --save-all
 ```
+
+### Interpreting the Hard uncertainty values
+
+The public evaluator collects one terminal score per role per episode. It computes per-role standard errors as `std / sqrt(N)`. The Hard summary export uses `sqrt(sd_p1² + sd_p2²) / (2N)`, where `N` is the number of episodes. The published export would be needed to establish whether this code path produced the Table 2 error bars. To compute an episode-level standard error for a new run, average the two terminal role scores within each episode, then compute `sample_std / sqrt(N)` across those episode means. [Per-role statistics](evaluate_by_tag.py#L221-L308) · [Hard summary export](evaluate_by_tag.py#L1343-L1406)
 
 ## Generated Artifacts
 
