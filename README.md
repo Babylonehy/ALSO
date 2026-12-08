@@ -12,9 +12,17 @@ Xiang Li<sup>1</sup>, Liping Yi<sup>1</sup>, Mingze Kong<sup>2</sup>, Ming Zhang
 
 <img src="docs/static/images/framework.png" alt="ALSO framework overview" width="900">
 
+[![arXiv](https://img.shields.io/badge/arXiv-2605.15768-b31b1b.svg)](https://arxiv.org/abs/2605.15768)
+[![Hugging Face Paper](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Paper-yellow)](https://huggingface.co/papers/2605.15768)
+[![Hugging Face Space](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Project%20Space-blue)](https://huggingface.co/spaces/babylonehy/ALSO)
+[![Interactive Demo](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Interactive%20Demo-orange)](https://huggingface.co/spaces/babylonehy/ALSO-demo)
+[![ICML 2026](https://img.shields.io/badge/ICML-2026-4b44ce.svg)](https://arxiv.org/abs/2605.15768)
+
 [[Project Page](https://babylonehy.github.io/ALSO/)]
-[[Paper](https://arxiv.org/pdf/2605.15768)]
+[[HF Paper](https://huggingface.co/papers/2605.15768)]
+[[Paper PDF](https://arxiv.org/pdf/2605.15768)]
 [[arXiv](https://arxiv.org/abs/2605.15768)]
+[[Interactive Demo](https://huggingface.co/spaces/babylonehy/ALSO-demo)]
 [[Code](https://github.com/Babylonehy/ALSO)]
 
 </div>
@@ -25,7 +33,9 @@ Xiang Li<sup>1</sup>, Liping Yi<sup>1</sup>, Mingze Kong<sup>2</sup>, Ming Zhang
 
 ## Overview
 
-ALSO studies online strategy optimization for LLM-based social agents in multi-turn social simulation. In environments such as Sotopia, agents face evolving dialogue contexts and non-stationary opponents, so a static persona or fixed behavioral instruction can lead to repeated deadlocks and poor goal completion.
+**ALSO** is a **general, training-free framework for dynamic online strategy adaptation in autonomous LLM agents** operating in non-stationary environments. Whether an agent is coding, browsing the web, calling tools, negotiating, or interacting with other agents, real-world environments shift mid-episode—causing static system prompts and offline fine-tuning to stall or fail.
+
+We evaluate ALSO on multi-agent social simulation (**Sotopia**) as a challenging non-stationary testbed with evolving contexts and strategically adapting opponents, and also provide a lightweight, Sotopia-free adapter ([`also_adapter.py`](also_adapter.py)) and notebook ([`notebooks/also_quickstart.ipynb`](notebooks/also_quickstart.ipynb)) so you can plug ALSO into **any** agent loop in ~20 lines of Python.
 
 ALSO formulates turn-level strategy adaptation as an adversarial bandit problem. At each dialogue turn, the system selects a persona-strategy arm, injects the selected social strategy into the agent prompt, observes reward feedback from the interaction, and updates a lightweight neural surrogate for sample-efficient online adaptation. No model weights are fine-tuned.
 
@@ -49,6 +59,32 @@ The project page reports that ALSO is best or near-best across Sotopia-All and S
 | DeepSeek-V3.2 | Sotopia-Hard | 3.025 | 3.427 | 3.344 | 3.292 | **3.527** |
 
 See the [project page](https://babylonehy.github.io/ALSO/) for additional ablations, strategy drift analysis, heterogeneous model pairing, and case studies.
+
+## Use ALSO with Any Agent (20 Lines, No Sotopia Required)
+
+Want dynamic test-time strategy adaptation in a **coding, web, tool-use, RAG, or multi-agent** loop? Use the standalone [`also_adapter.py`](also_adapter.py) module (only requires `numpy` and `torch`; works with any LLM):
+
+```python
+from also_adapter import ALSOAgentAdapter
+
+strategies = [
+    "Decompose the task into minimal verifiable steps before acting.",
+    "Challenge current assumptions and test an alternative hypothesis.",
+    "Gather missing environment observations before committing to an action.",
+    "Optimize for fast recovery and fallback options if a tool call fails.",
+]
+
+adapter = ALSOAgentAdapter(strategies=strategies, eta=1.5, decay=0.85)
+
+for step in range(10):
+    obs = env.observe()
+    choice = adapter.select(context=obs)          # adversarial neural bandit
+    action = my_llm_agent(obs, strategy=choice.strategy)
+    reward = env.step(action)                     # scalar reward in [0, 1]
+    adapter.update(choice, reward=reward, context=obs)
+```
+
+See [`notebooks/also_quickstart.ipynb`](notebooks/also_quickstart.ipynb) for runnable cross-domain examples (debugging agent, tool-use recovery agent, and dynamic negotiation) and try the [interactive Gradio demo](https://huggingface.co/spaces/babylonehy/ALSO-demo).
 
 ## Repository Layout
 
@@ -321,3 +357,18 @@ uv run python -m py_compile \
 ## Acknowledgements
 
 The experiment environment is built on the Sotopia social simulation framework. The project-page style follows common academic project-page conventions and links to the public ALSO page for figures, ablations, and qualitative examples.
+
+## Citation
+
+If you find ALSO useful for your research on adaptive LLM agents, online learning, or multi-agent systems, please cite:
+
+```bibtex
+@inproceedings{li2026also,
+  title     = {ALSO: Adversarial Online Strategy Optimization for Social Agents},
+  author    = {Li, Xiang and Yi, Liping and Kong, Mingze and Zhang, Ming and Dai, Zhongxiang and Hu, Qinghua},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2026},
+  eprint    = {2605.15768},
+  archivePrefix = {arXiv}
+}
+```

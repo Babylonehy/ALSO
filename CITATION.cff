@@ -1,0 +1,63 @@
+cff-version: 1.2.0
+title: "ALSO: Adversarial Online Strategy Optimization for Social Agents"
+message: "If you use ALSO in your research or agent framework, please cite the ICML 2026 paper."
+type: software
+authors:
+  - family-names: Li
+    given-names: Xiang
+    affiliation: Tianjin University
+  - family-names: Yi
+    given-names: Liping
+    affiliation: Tianjin University
+  - family-names: Kong
+    given-names: Mingze
+    affiliation: The Chinese University of Hong Kong, Shenzhen
+  - family-names: Zhang
+    given-names: Ming
+    affiliation: East China Normal University
+  - family-names: Dai
+    given-names: Zhongxiang
+    affiliation: The Chinese University of Hong Kong, Shenzhen
+  - family-names: Hu
+    given-names: Qinghua
+    affiliation: Tianjin University
+repository-code: "https://github.com/Babylonehy/ALSO"
+url: "https://babylonehy.github.io/ALSO/"
+keywords:
+  - ai-agents
+  - llm-agents
+  - autonomous-agents
+  - dynamic-environments
+  - non-stationary-environments
+  - test-time-adaptation
+  - online-learning
+  - adversarial-bandits
+  - neural-bandits
+  - prompt-optimization
+  - multi-agent-systems
+  - social-agents
+  - sotopia
+  - icml-2026
+preferred-citation:
+  type: conference-paper
+  title: "ALSO: Adversarial Online Strategy Optimization for Social Agents"
+  authors:
+    - family-names: Li
+      given-names: Xiang
+    - family-names: Yi
+      given-names: Liping
+    - family-names: Kong
+      given-names: Mingze
+    - family-names: Zhang
+      given-names: Ming
+    - family-names: Dai
+      given-names: Zhongxiang
+    - family-names: Hu
+      given-names: Qinghua
+  collection-title: "Proceedings of the International Conference on Machine Learning (ICML)"
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:2605.15768"
+      description: "arXiv preprint"
+  url: "https://arxiv.org/abs/2605.15768"
